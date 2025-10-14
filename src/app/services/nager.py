@@ -8,6 +8,11 @@ NAGER_BASE_URL = "https://date.nager.at/api/v3/PublicHolidays"
 
 
 async def fetch_nager_public_holidays(year: int, country: str) -> List[Dict[str, Any]]:
+    if not (0 <= year <= 2100):
+        raise ValueError("Year must be between 0 and 2100")
+    if not re.match(r'^[A-Z]{2}$', country):
+        raise ValueError("Country must be a 2-letter ISO code")
+
     url = f"{NAGER_BASE_URL}/{year}/{country}"
 
     try:

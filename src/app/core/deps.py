@@ -22,8 +22,14 @@ async def get_current_user(
             detail="Not authenticated",
         )
 
-    payload = decode_token(credentials.credentials)
-    if not payload:
+    try:
+        payload = decode_token(credentials.credentials)
+        if not payload:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired token",
+            )
+    except:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
