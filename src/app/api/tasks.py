@@ -22,11 +22,11 @@ async def create_task(
 ):
     task_data = {
         "title": payload.title,
-        "date": payload.date,
+        "date": payload.date.isoformat(),
         "type": payload.type,
-        "status": "todo",  # ДОБАВИЛ: статус по умолчанию
-        "source": "local",  # ДОБАВИЛ: источник по умолчанию
-        "meta": {}  # ДОБАВИЛ: пустые метаданные
+        "status": "todo",
+        "source": "local",
+        "meta": {}
     }
 
     created_task = await tasks.create(user["id"], task_data)
@@ -105,7 +105,7 @@ async def update_task(
     if patch.title is not None:
         update_data["title"] = patch.title
     if patch.date is not None:
-        update_data["date"] = patch.date
+        update_data["date"] = patch.date.isoformat()
     if patch.type is not None:
         update_data["type"] = patch.type
     if patch.status is not None:

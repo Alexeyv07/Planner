@@ -21,37 +21,39 @@ async def import_nager(
 ):
     try:
         holidays_data = await fetch_nager_public_holidays(year, country)
-    except:
+
+        if not holidays_data:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Failed to bad request"
+            )
+
+        normalized_items = []
+        for item in holidays_data:
+            normalized = normalize_nager_item(item, country)
+            normalized_items.append(normalized)
+
+        imported_count, imported_tasks = await tasks.insert_many_nager(
+            user["id"], normalized_items
+        )
+
+        return {
+            "imported": imported_count,
+            "skipped": len(normalized_items) - imported_count,
+            "details": [
+                {
+                    "id": task["id"],
+                    "title": task["title"],
+                    "date": task["date"],
+                    "type": task["type"]
+                }
+                for task in imported_tasks
+            ]
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Failed to fetch data from NagerAPI"
+            detail=f"External API error: {str(e)}"
         )
-
-    if not holidays_data:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Failed to bad request"
-        )
-
-    normalized_items = []
-    for item in holidays_data:
-        normalized = normalize_nager_item(item, country)
-        normalized_items.append(normalized)
-
-    imported_count, imported_tasks = await tasks.insert_many_nager(
-        user["id"], normalized_items
-    )
-
-    return {
-        "imported": imported_count,
-        "skipped": len(normalized_items) - imported_count,
-        "details": [
-            {
-                "id": task["id"],
-                "title": task["title"],
-                "date": task["date"],
-                "type": task["type"]
-            }
-            for task in imported_tasks
-        ]
-    }
