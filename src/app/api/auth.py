@@ -46,5 +46,5 @@ async def login(user: UserCreate, users: UsersRepository = Depends(get_users_rep
     return TokenResponse(
         access_token=access_token,
         token_type="bearer",
-        expires_in=settings.JWT_EXPIRE_MINUTES * 60  # ДОБАВИЛ: время жизни в секундах
+        expires_in=settings.JWT_EXPIRE_MINUTES * 60
     )
