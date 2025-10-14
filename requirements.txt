@@ -2,7 +2,7 @@ aiosignal==1.4.0
 annotated-types==0.7.0
 anyio==4.11.0
 attrs==25.4.0
-bcrypt==5.0.0
+bcrypt==4.3.0
 bson==0.5.10
 certifi==2025.8.3
 charset-normalizer==3.4.3

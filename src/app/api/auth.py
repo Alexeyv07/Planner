@@ -12,7 +12,7 @@ from src.app.models.users import TokenResponse, UserCreate, UserOut
 router = APIRouter()
 
 
-@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+@router.post("/auth/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def register(user: UserCreate, users: UsersRepository = Depends(get_users_repo)):
     existing_user = await users.get_by_email(user.email)
     if existing_user:
@@ -27,7 +27,7 @@ async def register(user: UserCreate, users: UsersRepository = Depends(get_users_
     return UserOut(id=new_user["id"], email=new_user["email"])
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/auth/jwt/login", response_model=TokenResponse)
 async def login(form_data: OAuth2PasswordRequestForm = Depends(), users: UsersRepository = Depends(get_users_repo)):
     user = await users.get_by_email(form_data.username)
     if not user:
