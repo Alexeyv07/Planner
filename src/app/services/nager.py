@@ -1,13 +1,27 @@
 from __future__ import annotations
 
 import re
+import aiohttp
 from typing import Any, Dict, List
 
 NAGER_BASE_URL = "https://date.nager.at/api/v3/PublicHolidays"
 
 
 async def fetch_nager_public_holidays(year: int, country: str) -> List[Dict[str, Any]]:
-    raise NotImplementedError("Реализуй  функционал получения данных из NagerAPI.")
+    url = f"{NAGER_BASE_URL}/{year}/{country}"
+
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    return data
+                elif response.status == 404:
+                    return []
+                else:
+                    return []
+    except Exception:
+        return []
 
 
 _slug_non_alnum = re.compile(r"[^a-z0-9]+")
