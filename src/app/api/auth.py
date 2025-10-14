@@ -13,9 +13,38 @@ router = APIRouter()
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def register(user: UserCreate, users: UsersRepository = Depends(get_users_repo)):
-    raise NotImplementedError("Реализуй эндпоинт регистрации.")
+    existing_user = await users.get_by_email(user.email)
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email already registered",
+        )
+    password_hash = hash_password(user.password)
+
+    new_user = await users.create(user.email, password_hash)
+
+    return UserOut(id=new_user["id"], email=new_user["email"])
 
 
 @router.post("/login", response_model=TokenResponse)
 async def login(user: UserCreate, users: UsersRepository = Depends(get_users_repo)):
-    raise NotImplementedError("Реализуй эндпоинт логина.")
+    db_user = await users.get_by_email(user.email)
+    if not db_user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid credentials",
+        )
+
+    if not verify_password(user.password, db_user["password_hash"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid credentials",
+        )
+
+    access_token = create_access_token(db_user["id"])
+
+    return TokenResponse(
+        access_token=access_token,
+        token_type="bearer",
+        expires_in=settings.JWT_EXPIRE_MINUTES * 60  # ДОБАВИЛ: время жизни в секундах
+    )
