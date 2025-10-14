@@ -19,12 +19,18 @@ async def import_nager(
     tasks: TasksRepository = Depends(get_tasks_repo),
     user=Depends(get_current_user),
 ):
-    holidays_data = await fetch_nager_public_holidays(year, country)
-
-    if not holidays_data:
+    try:
+        holidays_data = await fetch_nager_public_holidays(year, country)
+    except:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Failed to fetch data from NagerAPI"
+        )
+
+    if not holidays_data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Failed to bad request"
         )
 
     normalized_items = []
