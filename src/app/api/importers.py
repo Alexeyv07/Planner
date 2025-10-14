@@ -55,5 +55,5 @@ async def import_nager(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"External API error: {str(e)}"
+            detail=str(e)
         )
