@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
 
 from src.app.core.config import settings
 from src.app.core.security import create_access_token, hash_password, verify_password
@@ -27,21 +28,21 @@ async def register(user: UserCreate, users: UsersRepository = Depends(get_users_
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(user: UserCreate, users: UsersRepository = Depends(get_users_repo)):
-    db_user = await users.get_by_email(user.email)
-    if not db_user:
+async def login(form_data: OAuth2PasswordRequestForm = Depends(), users: UsersRepository = Depends(get_users_repo)):
+    user = await users.get_by_email(form_data.username)
+    if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
         )
 
-    if not verify_password(user.password, db_user["password_hash"]):
+    if not verify_password(form_data.password, user["password_hash"]):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
         )
 
-    access_token = create_access_token(db_user["id"])
+    access_token = create_access_token(user["id"])
 
     return TokenResponse(
         access_token=access_token,
