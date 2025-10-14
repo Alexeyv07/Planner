@@ -22,7 +22,7 @@ def verify_password(password: str, password_hash: str) -> bool:
 def create_access_token(sub: str) -> str:
     now = datetime.now(tz=timezone.utc)
     exp = now + settings.access_token_timedelta
-    payload: dict[str, Any] = {"sub": sub, "exp": int(exp.timestamp())}
+    payload: dict[str, Any] = {"sub": sub, "exp": exp, "iat": now}
     token = jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALG)
     return token
 
