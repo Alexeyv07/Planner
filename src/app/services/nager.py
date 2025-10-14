@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-import aiohttp
+import httpx
 from typing import Any, Dict, List
 
 NAGER_BASE_URL = "https://date.nager.at/api/v3/PublicHolidays"
@@ -16,15 +16,18 @@ async def fetch_nager_public_holidays(year: int, country: str) -> List[Dict[str,
     url = f"{NAGER_BASE_URL}/{year}/{country}"
 
     try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    return data
-                elif response.status == 404:
-                    return []
-                else:
-                    return []
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, timeout=30)
+
+            if response.status_code == 200:
+                data = response.json()
+                return data
+            elif response.status_code == 404:
+                return []
+            else:
+                return []
+    except httpx.HTTPError:
+        return []
     except Exception:
         return []
 
