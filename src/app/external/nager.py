@@ -22,7 +22,7 @@ def slugify(text: str, *, max_len: int = 40) -> str:
         t = t[:max_len].rstrip("_")
     return t or "item"
 
-
+# Мы рефакторили fetch_nager_public_holidays, поэтому она не нужна, пропускай этот момент
 class NagerImporter(ExternalImporter):
     """Импортер праздников из Nager.Date API."""
 
