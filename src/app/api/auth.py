@@ -29,6 +29,9 @@ async def register(user: UserCreate, users: UsersRepository = Depends(get_users_
 
 @router.post("/jwt/login", response_model=TokenResponse)
 async def login(form_data: OAuth2PasswordRequestForm = Depends(), users: UsersRepository = Depends(get_users_repo)):
+    import asyncio
+    await asyncio.sleep(0.5)
+
     user = await users.get_by_email(form_data.username)
     if not user:
         raise HTTPException(

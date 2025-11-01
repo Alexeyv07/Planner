@@ -73,7 +73,7 @@ class NagerImporter(ExternalImporter):
                 "status": "todo",
                 "source": "nager",
                 "meta": {
-                    "source_id": source_id, # type не должен находиться в meta!!!
+                    "source_id": source_id,
                     "type": "holiday"
                 },
             })
