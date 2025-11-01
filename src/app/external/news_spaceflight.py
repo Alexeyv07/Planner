@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+from datetime import date
+from typing import Any, Optional
+import hashlib
+
+import httpx
+
+from src.app.core.http import create_http_client
+from src.app.external.base import ExternalImporter
+
+SPACEFLIGHT_URL = "https://api.spaceflightnewsapi.net/v4/articles"
+
+
+class NewsImporter:
+    """Импортер новостей из Spaceflight News API."""
+
+    async def fetch_raw(
+            self,
+            q: str,
+            from_date: Optional[date] = None,
+            limit: int = 20
+    ) -> dict:
+        """
+        Получает новости по запросу.
+        """
+        params = {
+            "search": q,
+            "limit": limit
+        }
+        if from_date:
+            params["published_at_gte"] = from_date.isoformat()
+
+        async with create_http_client() as client:
+            response = await client.get(SPACEFLIGHT_URL, params=params)
+            response.raise_for_status()
+            return response.json()
+
+    def normalize(self, raw: dict, **kwargs: Any) -> list[dict[str, Any]]:
+        """
+        Нормализует новости к формату TaskDict.
+        """
+        tasks = []
+        for article in raw.get("results", []):
+            article_id = article.get("id")
+            url = article.get("url", "")
+            title = article.get("title", "Untitled")
+            published_at = article.get("published_at", "")
+
+            # Генерация source_id
+            if article_id:
+                source_id = f"spaceflight_{article_id}"
+            else:
+                # Хеш URL, если id нет
+                url_hash = hashlib.md5(url.encode()).hexdigest()[:8]
+                source_id = f"spaceflight_{url_hash}"
+
+            tasks.append({
+                "title": title,
+                "date": published_at[:10],  # YYYY-MM-DD
+                "type": "news",
+                "status": "todo",
+                "source": "spaceflight",
+                "meta": {
+                    "source_id": source_id,
+                    "source_url": url
+                }
+            })
+
+        return tasks
