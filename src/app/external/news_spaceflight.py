@@ -49,7 +49,7 @@ class NewsImporter(ExternalImporter):
                 source_id = f"spaceflight_{article_id}"
             else:
                 # Хеш URL, если id нет
-                url_hash = hashlib.md5(url.encode()).hexdigest()[:8]
+                url_hash = hashlib.sha256(url.encode()).hexdigest()[:16]
                 source_id = f"spaceflight_{url_hash}"
 
             tasks.append({
