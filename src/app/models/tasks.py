@@ -38,6 +38,7 @@ class ImportTaskOut(BaseModel):
     type: AllowedType
     status: AllowedStatus
     source: str
+    meta: dict | None
 
 
 class ImportResult(BaseModel):
@@ -52,7 +53,7 @@ class WeatherImportRequest(BaseModel):
     lon: float = Field(ge=-180, le=180)
     days: int = Field(default=3, ge=1, le=7)
     hot_from: float = Field(ge=0.0, default=25.0)
-    cold_to: float = 0.0
+    cold_to: float = Field(le=0.0, default=0.0)
 
 class NewsImportRequest(BaseModel):
     q: constr(min_length=1)
