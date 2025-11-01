@@ -19,19 +19,29 @@ ALLOWED_STATUS = {"todo", "done"}
 # ===== Protocols (интерфейсы), чтобы удобно мокировать в тестах =====
 class UsersRepository(Protocol):
     async def create(self, email: str, password_hash: str) -> UserDict: ...
+
     async def get_by_email(self, email: str) -> Optional[UserDict]: ...
+
     async def get_by_id(self, user_id: str) -> Optional[UserDict]: ...
 
 
 class TasksRepository(Protocol):
     async def create(self, user_id: str, data: TaskDict) -> TaskDict: ...
+
     async def get(self, user_id: str, task_id: str) -> Optional[TaskDict]: ...
+
     async def list(
-        self, user_id: str, *, date_eq: Optional[date] = None, type_eq: Optional[str] = None, q: Optional[str] = None
+            self, user_id: str, *, date_eq: Optional[date] = None, type_eq: Optional[str] = None,
+            q: Optional[str] = None
     ) -> list[TaskDict]: ...
+
     async def update(self, user_id: str, task_id: str, patch: dict[str, Any]) -> Optional[TaskDict]: ...
+
     async def delete(self, user_id: str, task_id: str) -> bool: ...
+
     async def insert_many_nager(self, user_id: str, items: list[TaskDict]) -> tuple[int, list[TaskDict]]: ...
+
+    async def insert_many_generic(self, user_id: str, items: list[TaskDict]) -> tuple[int, list[TaskDict]]: ...
 
 
 # ===== Motor implementations =====
@@ -101,7 +111,8 @@ class MotorTasksRepository(TasksRepository):
         return self._to_public(doc) if doc else None
 
     async def list(
-        self, user_id: str, *, date_eq: Optional[date] = None, type_eq: Optional[str] = None, q: Optional[str] = None
+            self, user_id: str, *, date_eq: Optional[date] = None, type_eq: Optional[str] = None,
+            q: Optional[str] = None
     ) -> list[TaskDict]:
         query: dict[str, Any] = {"user_id": ObjectId(user_id)}
         if date_eq:
@@ -128,6 +139,30 @@ class MotorTasksRepository(TasksRepository):
 
     async def insert_many_nager(self, user_id: str, items: list[TaskDict]) -> tuple[int, list[TaskDict]]:
         """Вставляет праздники, пропуская дубли по meta.source_id для user_id."""
+        if not items:
+            return 0, []
+        for it in items:
+            it["user_id"] = ObjectId(user_id)
+        # Используем upsert по уникальному индексу meta.source_id+user_id (создан при старте)
+        inserted: list[TaskDict] = []
+        for it in items:
+            res = await self.coll.update_one(
+                {"user_id": it["user_id"], "meta.source_id": it["meta"]["source_id"]},
+                {"$setOnInsert": it},
+                upsert=True,
+            )
+            if res.upserted_id:
+                doc = await self.coll.find_one({"_id": res.upserted_id})
+                if doc:
+                    inserted.append(self._to_public(doc))
+        return len(inserted), inserted
+
+    async def insert_many_generic(self, user_id: str, items: list[TaskDict]) -> tuple[int, list[TaskDict]]:
+        """
+        Универсальный метод вставки с дедупликацией по meta.source_id.
+
+        Логика аналогична insert_many_nager, но работает для любых источников.
+        """
         if not items:
             return 0, []
         for it in items:
@@ -196,7 +231,8 @@ class InMemoryTasksRepository(TasksRepository):
         return doc
 
     async def list(
-        self, user_id: str, *, date_eq: Optional[date] = None, type_eq: Optional[str] = None, q: Optional[str] = None
+            self, user_id: str, *, date_eq: Optional[date] = None, type_eq: Optional[str] = None,
+            q: Optional[str] = None
     ) -> list[TaskDict]:
         items = [d for d in self._items.values() if d["user_id"] == user_id]
         if date_eq:
@@ -222,6 +258,26 @@ class InMemoryTasksRepository(TasksRepository):
         return True
 
     async def insert_many_nager(self, user_id: str, items: list[TaskDict]) -> tuple[int, list[TaskDict]]:
+        # Дедуп по (user_id, meta.source_id)
+        existing_source_ids = {
+            d["meta"].get("source_id")
+            for d in self._items.values()
+            if d["user_id"] == user_id and d.get("meta")
+        }
+        inserted: list[TaskDict] = []
+        for it in items:
+            sid = it["meta"]["source_id"]
+            if sid in existing_source_ids:
+                continue
+            created = await self.create(user_id, it)
+            inserted.append(created)
+            existing_source_ids.add(sid)
+        return len(inserted), inserted
+
+    async def insert_many_generic(self, user_id: str, items: list[TaskDict]) -> tuple[int, list[TaskDict]]:
+        """
+        Универсальный метод вставки с дедупликацией по meta.source_id.
+        """
         # Дедуп по (user_id, meta.source_id)
         existing_source_ids = {
             d["meta"].get("source_id")
