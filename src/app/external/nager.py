@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, List, Dict
 
 import httpx
 
@@ -77,3 +77,9 @@ class NagerImporter(ExternalImporter):
                 },
             })
         return normalized_items
+
+
+
+async def fetch_nager_public_holidays(year: int, country: str) -> List[Dict]:
+    importer = NagerImporter()
+    return await importer.fetch_raw(country=country, year=year)
