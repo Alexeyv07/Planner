@@ -65,8 +65,7 @@ class WeatherImporter(ExternalImporter):
                     "status": "todo",
                     "source": "open-meteo",
                     "meta": {
-                        "source_id": source_id,
-                        "type": "task"
+                        "source_id": source_id # type не должен находиться в meta!!!
                     }
                 })
 
@@ -80,8 +79,7 @@ class WeatherImporter(ExternalImporter):
                     "status": "todo",
                     "source": "open-meteo",
                     "meta": {
-                        "source_id": source_id,
-                        "type": "task"
+                        "source_id": source_id # type не должен находиться в meta!!!
                     }
                 })
 
@@ -95,8 +93,7 @@ class WeatherImporter(ExternalImporter):
                     "status": "todo",
                     "source": "open-meteo",
                     "meta": {
-                        "source_id": source_id,
-                        "type": "task"
+                        "source_id": source_id # type не должен находиться в meta!!!
                     }
                 })
 
