@@ -4,7 +4,6 @@ from datetime import date
 from typing import Any, Optional
 import hashlib
 
-import httpx
 
 from src.app.core.http import create_http_client
 from src.app.external.base import ExternalImporter
@@ -12,18 +11,16 @@ from src.app.external.base import ExternalImporter
 SPACEFLIGHT_URL = "https://api.spaceflightnewsapi.net/v4/articles"
 
 
-class NewsImporter:
+class NewsImporter(ExternalImporter):
     """Импортер новостей из Spaceflight News API."""
 
-    async def fetch_raw(
-            self,
-            q: str,
-            from_date: Optional[date] = None,
-            limit: int = 20
-    ) -> dict:
+    async def fetch_raw(self, **kwargs: Any) -> dict:
         """
         Получает новости по запросу.
         """
+        q = kwargs["q"]
+        from_date = kwargs.get("from_date")
+        limit = kwargs.get("limit", 20)
         params = {
             "search": q,
             "limit": limit

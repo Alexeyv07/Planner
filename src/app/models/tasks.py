@@ -51,7 +51,7 @@ class WeatherImportRequest(BaseModel):
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
     days: int = Field(default=3, ge=1, le=7)
-    hot_from: float = 25.0
+    hot_from: float = Field(ge=0.0, default=25.0)
     cold_to: float = 0.0
 
 class NewsImportRequest(BaseModel):

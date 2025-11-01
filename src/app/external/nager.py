@@ -23,13 +23,15 @@ def slugify(text: str, *, max_len: int = 40) -> str:
     return t or "item"
 
 
-class NagerImporter:
+class NagerImporter(ExternalImporter):
     """Импортер праздников из Nager.Date API."""
 
-    async def fetch_raw(self, country: str, year: int) -> list[dict]:
+    async def fetch_raw(self, **kwargs: Any) -> list[dict]:
         """
         Получает список праздников для страны и года.
         """
+        country = kwargs["country"]
+        year = kwargs["year"]
         if not (0 <= year <= 2100):
             raise ValueError("Year must be between 0 and 2100")
         if not re.match(r'^[A-Z]{2}$', country):
@@ -53,10 +55,11 @@ class NagerImporter:
         except Exception:
             return []
 
-    def normalize(self, raw: list[dict], country: str, **kwargs: Any) -> list[dict[str, Any]]:
+    def normalize(self, raw: list[dict], **kwargs: Any) -> list[dict[str, Any]]:
         """
         Нормализует праздники к формату TaskDict.
         """
+        country = kwargs["country"]
         normalized_items = []
         for item in raw:
             title = str(item.get("localName") or item.get("name") or "").strip() or "Holiday"
