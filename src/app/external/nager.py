@@ -72,6 +72,9 @@ class NagerImporter(ExternalImporter):
                 "type": "holiday",
                 "status": "todo",
                 "source": "nager",
-                "meta": {"source_id": source_id},
+                "meta": {
+                    "source_id": source_id,
+                    "type": "holiday"
+                },
             })
         return normalized_items

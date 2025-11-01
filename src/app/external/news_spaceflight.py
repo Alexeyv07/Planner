@@ -60,7 +60,8 @@ class NewsImporter(ExternalImporter):
                 "source": "spaceflight",
                 "meta": {
                     "source_id": source_id,
-                    "source_url": url
+                    "source_url": url,
+                    "type": "news"
                 }
             })
 
