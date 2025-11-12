@@ -12,6 +12,8 @@ from src.app.api.importers import router as import_router
 from src.app.api.tasks import router as tasks_router
 from src.app.core.config import settings
 from src.app.db.mongo import close_mongo, init_mongo
+from src.app.middleware.request_id import RequestTracingMiddleware
+from src.app.cache.redis import cache
 
 app = FastAPI(
     title="Student Planner API",
@@ -27,6 +29,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(RequestTracingMiddleware)
 
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(tasks_router, prefix="/tasks", tags=["tasks"])
@@ -52,13 +55,13 @@ async def ui_tasks():
 
 @app.on_event("startup")
 async def on_startup() -> None:
-    if os.getenv("DISABLE_MONGO_STARTUP") == "1":
-        return
-    await init_mongo(app)
+    await cache.connect()
+    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
+        await init_mongo(app)
 
 
 @app.on_event("shutdown")
 async def on_shutdown() -> None:
-    if os.getenv("DISABLE_MONGO_STARTUP") == "1":
-        return
-    await close_mongo(app)
+    await cache.disconnect()
+    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
+        await close_mongo(app)
