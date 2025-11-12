@@ -3,12 +3,17 @@ from __future__ import annotations
 from datetime import date as date_cls
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
+from fastapi.responses import JSONResponse
 
 from src.app.core.deps import get_current_user
 from src.app.db.mongo import get_tasks_repo
 from src.app.db.repositories import TaskDict, TasksRepository
 from src.app.models.tasks import TaskCreate, TaskOut, TaskUpdate
+from src.app.cache.service import get_cached_response, set_cached_response
+from src.app.cache.redis import cache
+from src.app.core.config import settings
+
 from bson.errors import InvalidId
 
 router = APIRouter()
@@ -39,22 +44,40 @@ async def create_task(
         source=created_task["source"]
     )
 
+
 @router.get("", response_model=list[TaskOut])
 async def list_tasks(
-    tasks: TasksRepository = Depends(get_tasks_repo),
-    user=Depends(get_current_user),
-    date: Optional[date_cls] = Query(default=None),
-    type: Optional[str] = Query(default=None),
-    q: Optional[str] = Query(default=None),
+        request: Request,
+        tasks: TasksRepository = Depends(get_tasks_repo),
+        user=Depends(get_current_user),
+        date: Optional[date_cls] = Query(default=None),
+        type: Optional[str] = Query(default=None),
+        q: Optional[str] = Query(default=None),
 ):
-    task_list = await tasks.list(
-        user_id=user["id"],
-        date_eq=date,
-        type_eq=type,
-        q=q
-    )
+    force_refresh = request.headers.get("Cache-Control") == "no-cache"
 
-    return [
+    query_params = {}
+    if date: query_params["date"] = date.isoformat()
+    if type: query_params["type"] = type
+    if q: query_params["q"] = q
+
+    cache_key = cache._make_key(user["id"], "GET", "/tasks", query_params)
+
+    cached, is_hit = await get_cached_response(request, cache_key, settings.CACHE_TTL_TASKS_SECONDS, force_refresh)
+
+    if is_hit:
+        response = JSONResponse(content=cached)
+        response.headers["X-Cache-Hit"] = "true"
+        return response
+
+    user_tasks = await tasks.list(user["id"], date_eq=date, type_eq=type, q=q)
+    if not user_tasks:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No tasks found",
+        )
+
+    task_list = [
         TaskOut(
             id=task["id"],
             title=task["title"],
@@ -63,8 +86,14 @@ async def list_tasks(
             status=task["status"],
             source=task["source"]
         )
-        for task in task_list
+        for task in user_tasks
     ]
+
+    await set_cached_response(cache_key, [task.dict() for task in task_list], settings.CACHE_TTL_TASKS_SECONDS)
+
+    response = JSONResponse(content=[task.dict() for task in task_list])
+    response.headers["X-Cache-Hit"] = "false"
+    return response
 
 
 @router.get("/{task_id}", response_model=TaskOut)

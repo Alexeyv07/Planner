@@ -22,11 +22,10 @@ def slugify(text: str, *, max_len: int = 40) -> str:
         t = t[:max_len].rstrip("_")
     return t or "item"
 
-# Мы рефакторили fetch_nager_public_holidays, поэтому она не нужна, пропускай этот момент
+
 class NagerImporter(ExternalImporter):
     """Импортер праздников из Nager.Date API."""
-
-    async def fetch_raw(self, **kwargs: Any) -> list[dict]:
+    async def fetch_raw(self, request_id: str = None, **kwargs: Any) -> list[dict]:
         """
         Получает список праздников для страны и года.
         """
@@ -40,7 +39,7 @@ class NagerImporter(ExternalImporter):
         url = f"{NAGER_BASE_URL}/{year}/{country}"
 
         try:
-            async with create_http_client() as client:
+            async with create_http_client(request_id=request_id) as client:
                 response = await client.get(url)
 
                 if response.status_code == 200:
@@ -78,7 +77,6 @@ class NagerImporter(ExternalImporter):
                 },
             })
         return normalized_items
-
 
 
 async def fetch_nager_public_holidays(year: int, country: str) -> List[Dict]:

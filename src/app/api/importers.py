@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 
 from src.app.core.deps import get_current_user
 from src.app.db.mongo import get_tasks_repo
@@ -19,6 +19,7 @@ router = APIRouter()
 
 @router.post("/nager", response_model=ImportResult)
 async def import_nager(
+    request: Request,
     country: Annotated[str, Query(min_length=2, max_length=2, description="ISO-2")],
     year: Annotated[int, Query(ge=1900, le=2100)],
     tasks: TasksRepository = Depends(get_tasks_repo),
@@ -31,7 +32,7 @@ async def import_nager(
             importer=importer,
             user_id=user["id"],
             tasks_repo=tasks,
-            fetch_kwargs={"country": country, "year": year},
+            fetch_kwargs={"country": country, "year": year, "request_id": request.state.request_id},
             normalize_kwargs={"country": country}
         )
         return result
@@ -60,7 +61,8 @@ async def import_nager(
 
 @router.post("/weather", response_model=ImportResult)
 async def import_weather(
-    request: WeatherImportRequest,
+    request: Request,
+    request_body: WeatherImportRequest,
     tasks: TasksRepository = Depends(get_tasks_repo),
     user=Depends(get_current_user),
 ):
@@ -72,15 +74,16 @@ async def import_weather(
             user_id=user["id"],
             tasks_repo=tasks,
             fetch_kwargs={
-                "lat": request.lat,
-                "lon": request.lon,
-                "days": request.days
+                "lat": request_body.lat,
+                "lon": request_body.lon,
+                "days": request_body.days,
+                "request_id": request.state.request_id
             },
             normalize_kwargs={
-                "lat": request.lat,
-                "lon": request.lon,
-                "hot_from": request.hot_from,
-                "cold_to": request.cold_to
+                "lat": request_body.lat,
+                "lon": request_body.lon,
+                "hot_from": request_body.hot_from,
+                "cold_to": request_body.cold_to
             }
         )
         return result
@@ -109,7 +112,8 @@ async def import_weather(
 
 @router.post("/news", response_model=ImportResult)
 async def import_news(
-    request: NewsImportRequest,
+    request: Request,
+    request_body: NewsImportRequest,
     tasks: TasksRepository = Depends(get_tasks_repo),
     user=Depends(get_current_user),
 ):
@@ -121,9 +125,10 @@ async def import_news(
             user_id=user["id"],
             tasks_repo=tasks,
             fetch_kwargs={
-                "q": request.q,
-                "from_date": request.from_,
-                "limit": request.limit
+                "q": request_body.q,
+                "from_date": request_body.from_,
+                "limit": request_body.limit,
+                "request_id": request.state.request_id
             },
             normalize_kwargs={}
         )

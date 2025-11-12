@@ -14,7 +14,7 @@ RAIN_CODES = {51, 52, 53, 54, 55, 56, 57, 61, 62, 63, 64, 65, 66, 67, 80, 81, 82
 class WeatherImporter(ExternalImporter):
     """Импортер погодных задач из Open-Meteo API."""
 
-    async def fetch_raw(self, **kwargs: Any) -> dict:
+    async def fetch_raw(self, request_id: str = None, **kwargs: Any) -> dict:
         """
         Получает прогноз погоды на указанное количество дней.
         """
@@ -29,7 +29,7 @@ class WeatherImporter(ExternalImporter):
             "timezone": "auto"
         }
 
-        async with create_http_client() as client:
+        async with create_http_client(request_id=request_id) as client:
             response = await client.get(OPENMETEO_URL, params=params)
             response.raise_for_status()
             return response.json()
@@ -55,7 +55,6 @@ class WeatherImporter(ExternalImporter):
         temps_min = daily.get("temperature_2m_min", [])
 
         for i, date_str in enumerate(dates):
-            # Проверка осадков
             if i < len(codes) and codes[i] in RAIN_CODES:
                 source_id = f"openmeteo_{lat}_{lon}_{date_str}_rain"
                 tasks.append({
@@ -70,7 +69,6 @@ class WeatherImporter(ExternalImporter):
                     }
                 })
 
-            # Проверка жары
             if i < len(temps_max) and temps_max[i] >= hot_from:
                 source_id = f"openmeteo_{lat}_{lon}_{date_str}_hot"
                 tasks.append({
@@ -85,7 +83,6 @@ class WeatherImporter(ExternalImporter):
                     }
                 })
 
-            # Проверка холода
             if i < len(temps_min) and temps_min[i] <= cold_to:
                 source_id = f"openmeteo_{lat}_{lon}_{date_str}_cold"
                 tasks.append({

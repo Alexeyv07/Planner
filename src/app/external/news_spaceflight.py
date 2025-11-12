@@ -4,12 +4,10 @@ from datetime import date
 from typing import Any, Optional
 import hashlib
 
-
 from src.app.core.http import create_http_client
 from src.app.external.base import ExternalImporter
 
 SPACEFLIGHT_URL = "https://api.spaceflightnewsapi.net/v4/articles"
-
 
 class NewsImporter(ExternalImporter):
     """Импортер новостей из Spaceflight News API."""
@@ -28,7 +26,7 @@ class NewsImporter(ExternalImporter):
         if from_date:
             params["published_at_gte"] = from_date.isoformat()
 
-        async with create_http_client() as client:
+        async with create_http_client(request_id=request_id) as client:
             response = await client.get(SPACEFLIGHT_URL, params=params)
             response.raise_for_status()
             return response.json()
@@ -44,17 +42,15 @@ class NewsImporter(ExternalImporter):
             title = article.get("title", "Untitled")
             published_at = article.get("published_at", "")
 
-            # Генерация source_id
             if article_id:
                 source_id = f"spaceflight_{article_id}"
             else:
-                # Хеш URL, если id нет
                 url_hash = hashlib.sha256(url.encode()).hexdigest()[:16]
                 source_id = f"spaceflight_{url_hash}"
 
             tasks.append({
                 "title": title,
-                "date": published_at[:10],  # YYYY-MM-DD
+                "date": published_at[:10],
                 "type": "news",
                 "status": "todo",
                 "source": "spaceflight",
