@@ -4,7 +4,7 @@ from datetime import date as date_cls
 from typing import Optional
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 from fastapi.responses import JSONResponse
 
 from src.app.core.deps import get_current_user
@@ -63,7 +63,6 @@ async def create_task(
 
 @router.get("", response_model=list[TaskOut])
 async def list_tasks(
-        response: Response,
         request: Request,
         tasks: TasksRepository = Depends(get_tasks_repo),
         user=Depends(get_current_user),
@@ -89,8 +88,9 @@ async def list_tasks(
     )
 
     if is_hit:
+        response = JSONResponse(content=cached)
         response.headers["X-Cache"] = "HIT"
-        return JSONResponse(content=cached)
+        return response
 
     user_tasks = await tasks.list(user["id"], date_eq=date, type_eq=type, q=q)
     if not user_tasks:
@@ -121,8 +121,9 @@ async def list_tasks(
         resource="tasks"
     )
 
+    response = JSONResponse(content=[task.dict() for task in task_list])
     response.headers["X-Cache"] = "MISS"
-    return task_list
+    return response
 
 
 @router.get("/{task_id}", response_model=TaskOut)
