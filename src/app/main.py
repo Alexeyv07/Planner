@@ -1,25 +1,43 @@
 from __future__ import annotations
 
 import os
+import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.templating import Jinja2Templates
-from starlette.responses import HTMLResponse
+from starlette.responses import HTMLResponse, JSONResponse
 
 from src.app.api.auth import router as auth_router
 from src.app.api.importers import router as import_router
 from src.app.api.tasks import router as tasks_router
 from src.app.core.config import settings
+from src.app.core.logging import init_logging, stop_logging
 from src.app.db.mongo import close_mongo, init_mongo
 from src.app.middleware.request_id import RequestTracingMiddleware
 from src.app.cache.redis import cache
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_logging()
+    await cache.connect()
+    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
+        await init_mongo(app)
+    yield
+    await cache.disconnect()
+    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
+        await close_mongo(app)
+    stop_logging()
+
 
 app = FastAPI(
     title="Student Planner API",
     version="0.2.0",
     openapi_url="/openapi.json",
     docs_url="/docs",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -53,15 +71,19 @@ async def ui_tasks():
     return HTMLResponse(html)
 
 
-@app.on_event("startup")
-async def on_startup() -> None:
-    await cache.connect()
-    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
-        await init_mongo(app)
-
-
-@app.on_event("shutdown")
-async def on_shutdown() -> None:
-    await cache.disconnect()
-    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
-        await close_mongo(app)
+@app.exception_handler(Exception)
+async def global_exception_handler(request, exc):
+    logger = logging.getLogger("api")
+    logger.error(
+        "Unhandled exception",
+        extra={
+            "method": request.method,
+            "path": request.url.path,
+            "error": type(exc).__name__,
+        },
+        exc_info=True
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"}
+    )
