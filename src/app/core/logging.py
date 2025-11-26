@@ -23,14 +23,21 @@ class SensitiveDataFilter(logging.Filter):
 
     def mask_sensitive_data(self, text: str) -> str:
         patterns = [
-            (r'("password":\s*")[^"]*(")', r'\1******\2'),
-            (r'("token":\s*")[^"]*(")', r'\1******\2'),
-            (r'("api_key":\s*")[^"]*(")', r'\1******\2'),
-            (r'("secret":\s*")[^"]*(")', r'\1******\2'),
-            (r'Authorization:\s*Bearer\s+)[^\s]+', r'\1******'),
+            (r'("password"\s*:\s*")[^"]*(")', r'\1******\2'),
+            (r'("token"\s*:\s*")[^"]*(")', r'\1******\2'),
+            (r'("api_key"\s*:\s*")[^"]*(")', r'\1******\2'),
+            (r'("secret"\s*:\s*")[^"]*(")', r'\1******\2'),
+            (r'("access_token"\s*:\s*")[^"]*(")', r'\1******\2'),
+            (r'("refresh_token"\s*:\s*")[^"]*(")', r'\1******\2'),
+            (r'("Authorization"\s*:\s*"Bearer\s+)[^"]+(")', r'\1******\2'),
+            (r'(Authorization:\s*Bearer\s+)[^\s]+', r'\1******'),
+            (r'("email"\s*:\s*")[^"]*("@[^"]+")', r'\1******\2'),
+            (r'(password=)[^&\s]+', r'\1******'),
+            (r'(token=)[^&\s]+', r'\1******'),
+            (r'(api_key=)[^&\s]+', r'\1******'),
         ]
         for pattern, replacement in patterns:
-            text = re.sub(pattern, replacement, text)
+            text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
         return text
 
 

@@ -47,14 +47,11 @@ class RedisCache:
             if len(value_json) > settings.CACHE_MAX_BYTES:
                 return
 
-            pipeline = self.client.pipeline()
-            await pipeline.setex(key, ttl, value_json)
-
             index_key = make_cache_index_key(user_id, resource)
-            await pipeline.sadd(index_key, key)
-            await pipeline.expire(index_key, ttl)
 
-            await pipeline.execute()
+            async with self.client.pipeline(transaction=True) as pipe:
+                await pipe.setex(key, ttl, value_json).sadd(index_key, key).expire(index_key, ttl).execute()
+
         except Exception:
             pass
 
@@ -67,11 +64,8 @@ class RedisCache:
             cache_keys = await self.client.smembers(index_key)
 
             if cache_keys:
-                pipeline = self.client.pipeline()
-                for cache_key in cache_keys:
-                    await pipeline.delete(cache_key)
-                await pipeline.delete(index_key)
-                await pipeline.execute()
+                async with self.client.pipeline(transaction=True) as pipe:
+                    await pipe.delete(*cache_keys).delete(index_key).execute()
         except Exception as e:
             logger = logging.getLogger("cache")
             logger.error(f"Cache invalidation failed: {e}")
