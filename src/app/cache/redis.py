@@ -1,10 +1,12 @@
 import hashlib
 import json
+import logging
 from typing import Any, Optional
 
 import redis.asyncio as aioredis
 
 from src.app.core.config import settings
+from src.app.cache.keys import make_cache_index_key
 
 
 class RedisCache:
@@ -36,14 +38,43 @@ class RedisCache:
         except Exception:
             return None
 
-    async def set(self, key: str, value: dict, ttl: int):
+    async def set(self, key: str, value: dict, ttl: int, user_id: str, resource: str = "tasks"):
         if not settings.CACHE_ENABLED or not self.client:
             return
 
         try:
-            await self.client.setex(key, ttl, json.dumps(value))
+            value_json = json.dumps(value)
+            if len(value_json) > settings.CACHE_MAX_BYTES:
+                return
+
+            pipeline = self.client.pipeline()
+            await pipeline.setex(key, ttl, value_json)
+
+            index_key = make_cache_index_key(user_id, resource)
+            await pipeline.sadd(index_key, key)
+            await pipeline.expire(index_key, ttl)
+
+            await pipeline.execute()
         except Exception:
             pass
+
+    async def invalidate_user_cache(self, user_id: str, resource: str = "tasks"):
+        if not self.client:
+            return
+
+        try:
+            index_key = make_cache_index_key(user_id, resource)
+            cache_keys = await self.client.smembers(index_key)
+
+            if cache_keys:
+                pipeline = self.client.pipeline()
+                for cache_key in cache_keys:
+                    await pipeline.delete(cache_key)
+                await pipeline.delete(index_key)
+                await pipeline.execute()
+        except Exception as e:
+            logger = logging.getLogger("cache")
+            logger.error(f"Cache invalidation failed: {e}")
 
 
 cache = RedisCache()
