@@ -10,8 +10,26 @@
 - Кеширование Redis с событийной инвалидацией
 - Структурированное JSON-логирование с контекстом
 - Трассировка запросов и мониторинг
+- Dependency Injection для всех компонентов
+- Фоновые задачи (автоимпорт, очистка, напоминания)
+- Пул соединений MongoDB и Redis
 
 ## Переменные окружения
+
+### Фоновые задачи
+- SCHEDULER_ENABLED=true
+- AUTO_IMPORT_ENABLED=false
+- AUTO_IMPORT_INTERVAL_MINUTES=60
+- CLEANUP_ENABLED=true
+- CLEANUP_INTERVAL_HOURS=24
+- CLEANUP_EXPIRED_DAYS=90
+- REMINDERS_ENABLED=true
+- REMINDER_CHECK_INTERVAL_MINUTES=15
+- REMINDER_BEFORE_MINUTES=30
+
+### Пул соединений
+- MONGO_POOL_SIZE=10
+- REDIS_POOL_SIZE=10
 
 ### Аутентификация
 - JWT_SECRET=dev-secret-change-me-32-characters-minimum
