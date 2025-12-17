@@ -16,7 +16,7 @@ class ExternalImporter(Protocol):
             httpx.HTTPStatusError: при ошибках HTTP
             httpx.TimeoutException: при таймауте
         """
-        ...
+        pass
 
     def normalize(self, raw: dict | list, **kwargs: Any) -> list[dict[str, Any]]:
         """
@@ -25,4 +25,4 @@ class ExternalImporter(Protocol):
         Returns:
             Список словарей с полями: title, date, type, status, source, meta
         """
-        ...
+        pass
