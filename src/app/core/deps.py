@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Annotated, Optional
 
 from fastapi import Depends, HTTPException, status
@@ -179,3 +180,34 @@ async def get_http_client_direct() -> httpx.AsyncClient:
         ),
         headers={"Accept": "application/json"}
     )
+
+
+async def init_dependencies():
+    """Инициализация пулов соединений и создание индексов при старте приложения."""
+    global _mongo_client, _redis_pool
+
+    _mongo_client = AsyncIOMotorClient(
+        settings.MONGO_DSN,
+        maxPoolSize=settings.MONGO_POOL_SIZE
+    )
+
+    db = _mongo_client[settings.MONGO_DB]
+
+    try:
+        await db["users"].create_index("email", unique=True)
+
+        await db["tasks"].create_index([("user_id", 1), ("date", 1)])
+        await db["tasks"].create_index([("user_id", 1), ("type", 1)])
+        await db["tasks"].create_index([("user_id", 1), ("meta.source_id", 1)], unique=True, sparse=True)
+
+        logger = logging.getLogger(__name__)
+        logger.info("MongoDB indexes created successfully")
+    except Exception as e:
+        logger = logging.getLogger(__name__)
+        logger.error(f"Failed to create MongoDB indexes: {e}")
+
+    _redis_pool = aioredis.ConnectionPool.from_url(
+        settings.REDIS_URL,
+        max_connections=settings.REDIS_POOL_SIZE
+    )
+
