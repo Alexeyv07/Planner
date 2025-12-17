@@ -160,3 +160,22 @@ async def get_current_user(
         )
 
     return user
+
+
+async def get_mongo_db_direct() -> AsyncIOMotorDatabase:
+    """Возвращает базу данных MongoDB напрямую (без Depends для фоновых задач)."""
+    if _mongo_client is None:
+        raise RuntimeError("MongoDB client not initialized")
+    return _mongo_client[settings.MONGO_DB]
+
+
+async def get_http_client_direct() -> httpx.AsyncClient:
+    """Создает HTTP-клиент напрямую (без Depends для фоновых задач)."""
+    return httpx.AsyncClient(
+        timeout=settings.HTTP_TIMEOUT,
+        limits=httpx.Limits(
+            max_connections=settings.HTTP_MAX_CONNECTIONS,
+            max_keepalive_connections=5
+        ),
+        headers={"Accept": "application/json"}
+    )

@@ -2,13 +2,12 @@ import logging
 from datetime import datetime, timedelta
 
 from src.app.core.config import settings
-from src.app.core.deps import _mongo_client
+from src.app.core.deps import get_mongo_db_direct, get_http_client_direct
 from src.app.db.repositories import MotorTasksRepository, MotorUsersRepository
 from src.app.external.nager import NagerImporter
 from src.app.external.weather_open_meteo import WeatherImporter
 from src.app.external.news_spaceflight import NewsImporter
 from src.app.services.import_service import execute_import
-import httpx
 
 logger = logging.getLogger("scheduler")
 
@@ -16,23 +15,14 @@ logger = logging.getLogger("scheduler")
 async def auto_import_task():
     """Автоматический импорт данных из внешних API."""
     try:
-        if _mongo_client is None:
-            logger.error("MongoDB client not initialized")
-            return
-
-        db = _mongo_client[settings.MONGO_DB]
+        # Получаем зависимости напрямую (без Depends)
+        db = await get_mongo_db_direct()
         tasks_repo = MotorTasksRepository(db["tasks"])
         users_repo = MotorUsersRepository(db["users"])
 
-        async with httpx.AsyncClient(
-                timeout=settings.HTTP_TIMEOUT,
-                limits=httpx.Limits(
-                    max_connections=settings.HTTP_MAX_CONNECTIONS,
-                    max_keepalive_connections=5
-                ),
-                headers={"Accept": "application/json"}
-        ) as http_client:
+        http_client = await get_http_client_direct()
 
+        try:
             nager_importer = NagerImporter(http_client)
             weather_importer = WeatherImporter(http_client)
             news_importer = NewsImporter(http_client)
@@ -83,6 +73,9 @@ async def auto_import_task():
 
             logger.info(f"Auto-import completed: imported {imported_count} tasks from {user_count} users")
 
+        finally:
+            await http_client.aclose()
+
     except Exception as e:
         logger.error(f"Auto-import failed: {e}", exc_info=True)
 
@@ -90,11 +83,7 @@ async def auto_import_task():
 async def cleanup_expired_tasks():
     """Автоматическая очистка устаревших задач."""
     try:
-        if _mongo_client is None:
-            logger.error("MongoDB client not initialized")
-            return
-
-        db = _mongo_client[settings.MONGO_DB]
+        db = await get_mongo_db_direct()
         tasks_repo = MotorTasksRepository(db["tasks"])
 
         cutoff_date = datetime.utcnow() - timedelta(days=settings.CLEANUP_EXPIRED_DAYS)
@@ -119,11 +108,7 @@ async def cleanup_expired_tasks():
 async def check_reminders():
     """Проверка напоминаний о предстоящих событиях."""
     try:
-        if _mongo_client is None:
-            logger.error("MongoDB client not initialized")
-            return
-
-        db = _mongo_client[settings.MONGO_DB]
+        db = await get_mongo_db_direct()
         tasks_repo = MotorTasksRepository(db["tasks"])
 
         now = datetime.utcnow()

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import logging
 from typing import Any, List, Dict
 
 import httpx
@@ -50,11 +51,22 @@ class NagerImporter(ExternalImporter):
             elif response.status_code == 404:
                 return []
             else:
+                logger = logging.getLogger(__name__)
+                logger.warning(f"Nager API returned status {response.status_code} for {url}")
                 return []
-        except httpx.HTTPError:
-            return []
-        except Exception:
-            return []
+
+        except httpx.TimeoutException:
+            logger = logging.getLogger(__name__)
+            logger.error(f"Nager API timeout for {url}")
+            raise
+        except httpx.HTTPStatusError as e:
+            logger = logging.getLogger(__name__)
+            logger.error(f"Nager API HTTP error: {e}")
+            raise
+        except Exception as e:
+            logger = logging.getLogger(__name__)
+            logger.error(f"Nager API unexpected error: {e}")
+            raise
 
     def normalize(self, raw: list[dict], **kwargs: Any) -> list[dict[str, Any]]:
         """
@@ -82,6 +94,7 @@ class NagerImporter(ExternalImporter):
 
 
 async def fetch_nager_public_holidays(year: int, country: str) -> List[Dict]:
-    async with httpx.AsyncClient() as client:
+    import httpx
+    async with httpx.AsyncClient(timeout=10.0) as client:
         importer = NagerImporter(client)
         return await importer.fetch_raw(country=country, year=year)
