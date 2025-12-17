@@ -14,27 +14,29 @@ from src.app.api.importers import router as import_router
 from src.app.api.tasks import router as tasks_router
 from src.app.core.config import settings
 from src.app.core.logging import init_logging, stop_logging
-from src.app.db.mongo import close_mongo, init_mongo
+from src.app.core.deps import init_dependencies, close_dependencies
 from src.app.middleware.request_id import RequestTracingMiddleware
-from src.app.cache.redis import cache
+from src.app.services.scheduler import scheduler
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Startup
     init_logging()
-    await cache.connect()
-    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
-        await init_mongo(app)
+    await init_dependencies()
+    scheduler.start()
+
     yield
-    await cache.disconnect()
-    if os.getenv("DISABLE_MONGO_STARTUP") != "1":
-        await close_mongo(app)
+
+    # Shutdown
+    scheduler.shutdown()
+    await close_dependencies()
     stop_logging()
 
 
 app = FastAPI(
     title="Student Planner API",
-    version="0.2.0",
+    version="0.3.0",
     openapi_url="/openapi.json",
     docs_url="/docs",
     lifespan=lifespan,
