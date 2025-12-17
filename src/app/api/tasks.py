@@ -7,13 +7,13 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 from fastapi.responses import JSONResponse
 
-from src.app.core.deps import get_current_user
-from src.app.db.mongo import get_tasks_repo
+from src.app.core.deps import get_current_user, get_tasks_repo, get_cache_service
 from src.app.db.repositories import TaskDict, TasksRepository
 from src.app.models.tasks import TaskCreate, TaskOut, TaskUpdate
 from src.app.cache.service import get_cached_response, set_cached_response, invalidate_user_cache
 from src.app.cache.keys import make_cache_key
 from src.app.core.config import settings
+from src.app.cache.redis import RedisCache
 
 from bson.errors import InvalidId
 
@@ -26,6 +26,7 @@ async def create_task(
         request: Request,
         payload: TaskCreate,
         tasks: TasksRepository = Depends(get_tasks_repo),
+        cache_service: RedisCache = Depends(get_cache_service),
         user=Depends(get_current_user),
 ):
     task_data = {
@@ -39,7 +40,7 @@ async def create_task(
 
     created_task = await tasks.create(user["id"], task_data)
 
-    await invalidate_user_cache(user["id"], resource="tasks")
+    await invalidate_user_cache(cache_service, user["id"], resource="tasks")
 
     logger.info(
         "Task created, cache invalidated",
@@ -65,6 +66,7 @@ async def create_task(
 async def list_tasks(
         request: Request,
         tasks: TasksRepository = Depends(get_tasks_repo),
+        cache_service: RedisCache = Depends(get_cache_service),
         user=Depends(get_current_user),
         date: Optional[date_cls] = Query(default=None),
         type: Optional[str] = Query(default=None),
@@ -78,7 +80,7 @@ async def list_tasks(
     if q: query_params["q"] = q
 
     cached, is_hit = await get_cached_response(
-        request=request,
+        cache_service=cache_service,
         user_id=user["id"],
         method="GET",
         path="/tasks",
@@ -112,6 +114,7 @@ async def list_tasks(
     ]
 
     await set_cached_response(
+        cache_service=cache_service,
         user_id=user["id"],
         method="GET",
         path="/tasks",
@@ -127,7 +130,11 @@ async def list_tasks(
 
 
 @router.get("/{task_id}", response_model=TaskOut)
-async def get_task(task_id: str, tasks: TasksRepository = Depends(get_tasks_repo), user=Depends(get_current_user)):
+async def get_task(
+    task_id: str,
+    tasks: TasksRepository = Depends(get_tasks_repo),
+    user=Depends(get_current_user)
+):
     try:
         task = await tasks.get(user["id"], task_id)
     except InvalidId:
@@ -158,6 +165,7 @@ async def update_task(
         task_id: str,
         patch: TaskUpdate,
         tasks: TasksRepository = Depends(get_tasks_repo),
+        cache_service: RedisCache = Depends(get_cache_service),
         user=Depends(get_current_user),
 ):
     update_data = {}
@@ -199,7 +207,7 @@ async def update_task(
             detail="Task not found"
         )
 
-    await invalidate_user_cache(user["id"], resource="tasks")
+    await invalidate_user_cache(cache_service, user["id"], resource="tasks")
 
     logger.info(
         "Task updated, cache invalidated",
@@ -226,6 +234,7 @@ async def delete_task(
         request: Request,
         task_id: str,
         tasks: TasksRepository = Depends(get_tasks_repo),
+        cache_service: RedisCache = Depends(get_cache_service),
         user=Depends(get_current_user)
 ):
     try:
@@ -242,7 +251,7 @@ async def delete_task(
             detail="Task not found"
         )
 
-    await invalidate_user_cache(user["id"], resource="tasks")
+    await invalidate_user_cache(cache_service, user["id"], resource="tasks")
 
     logger.info(
         "Task deleted, cache invalidated",

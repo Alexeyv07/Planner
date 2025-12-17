@@ -1,14 +1,11 @@
 from typing import Optional, Dict, Any
 
-from fastapi import Request
-
-from src.app.cache.redis import cache
+from src.app.cache.redis import RedisCache
 from src.app.cache.keys import make_cache_key
-from src.app.core.config import settings
 
 
 async def get_cached_response(
-    request: Request,
+    cache_service: RedisCache,
     user_id: str,
     method: str,
     path: str,
@@ -20,11 +17,12 @@ async def get_cached_response(
         return None, False
 
     cache_key = make_cache_key(user_id, method, path, query_params)
-    cached = await cache.get(cache_key)
+    cached = await cache_service.get(cache_key)
     return cached, cached is not None
 
 
 async def set_cached_response(
+    cache_service: RedisCache,
     user_id: str,
     method: str,
     path: str,
@@ -34,8 +32,12 @@ async def set_cached_response(
     resource: str = "tasks"
 ):
     cache_key = make_cache_key(user_id, method, path, query_params)
-    await cache.set(cache_key, value, ttl, user_id, resource)
+    await cache_service.set(cache_key, value, ttl, user_id, resource)
 
 
-async def invalidate_user_cache(user_id: str, resource: str = "tasks"):
-    await cache.invalidate_user_cache(user_id, resource)
+async def invalidate_user_cache(
+    cache_service: RedisCache,
+    user_id: str,
+    resource: str = "tasks"
+):
+    await cache_service.invalidate_user_cache(user_id, resource)

@@ -5,7 +5,6 @@ from typing import Any, List, Dict
 
 import httpx
 
-from src.app.core.http import create_http_client
 from src.app.external.base import ExternalImporter
 
 NAGER_BASE_URL = "https://date.nager.at/api/v3/PublicHolidays"
@@ -25,7 +24,11 @@ def slugify(text: str, *, max_len: int = 40) -> str:
 
 class NagerImporter(ExternalImporter):
     """Импортер праздников из Nager.Date API."""
-    async def fetch_raw(self, request_id: str = None, **kwargs: Any) -> list[dict]:
+
+    def __init__(self, http_client: httpx.AsyncClient):
+        self.client = http_client
+
+    async def fetch_raw(self, **kwargs: Any) -> list[dict]:
         """
         Получает список праздников для страны и года.
         """
@@ -39,16 +42,15 @@ class NagerImporter(ExternalImporter):
         url = f"{NAGER_BASE_URL}/{year}/{country}"
 
         try:
-            async with create_http_client(request_id=request_id) as client:
-                response = await client.get(url)
+            response = await self.client.get(url)
 
-                if response.status_code == 200:
-                    data = response.json()
-                    return data
-                elif response.status_code == 404:
-                    return []
-                else:
-                    return []
+            if response.status_code == 200:
+                data = response.json()
+                return data
+            elif response.status_code == 404:
+                return []
+            else:
+                return []
         except httpx.HTTPError:
             return []
         except Exception:
@@ -80,5 +82,6 @@ class NagerImporter(ExternalImporter):
 
 
 async def fetch_nager_public_holidays(year: int, country: str) -> List[Dict]:
-    importer = NagerImporter()
-    return await importer.fetch_raw(country=country, year=year)
+    async with httpx.AsyncClient() as client:
+        importer = NagerImporter(client)
+        return await importer.fetch_raw(country=country, year=year)

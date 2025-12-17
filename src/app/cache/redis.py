@@ -10,16 +10,8 @@ from src.app.cache.keys import make_cache_index_key
 
 
 class RedisCache:
-
-    def __init__(self):
-        self.client: Optional[aioredis.Redis] = None
-
-    async def connect(self):
-        self.client = aioredis.from_url(settings.REDIS_URL)
-
-    async def disconnect(self):
-        if self.client:
-            await self.client.aclose()
+    def __init__(self, client: aioredis.Redis):
+        self.client = client
 
     def _make_key(self, user_id: str, method: str, path: str, query_params: dict) -> str:
         sorted_params = sorted(query_params.items())
@@ -70,5 +62,3 @@ class RedisCache:
             logger = logging.getLogger("cache")
             logger.error(f"Cache invalidation failed: {e}")
 
-
-cache = RedisCache()

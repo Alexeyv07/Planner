@@ -6,15 +6,17 @@ import httpx
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 
-from src.app.core.deps import get_current_user
-from src.app.db.mongo import get_tasks_repo
+from src.app.core.deps import get_current_user, get_nager_importer, get_weather_importer, get_news_importer
+from src.app.core.deps import get_tasks_repo
 from src.app.db.repositories import TasksRepository
 from src.app.external.nager import NagerImporter
-from src.app.external.news_spaceflight import NewsImporter
 from src.app.external.weather_open_meteo import WeatherImporter
+from src.app.external.news_spaceflight import NewsImporter
 from src.app.models.tasks import ImportResult, NewsImportRequest, WeatherImportRequest
 from src.app.services.import_service import execute_import
 from src.app.cache.service import invalidate_user_cache
+from src.app.cache.redis import RedisCache
+from src.app.core.deps import get_cache_service
 
 router = APIRouter()
 logger = logging.getLogger("api")
@@ -26,19 +28,20 @@ async def import_nager(
         country: Annotated[str, Query(min_length=2, max_length=2, description="ISO-2")],
         year: Annotated[int, Query(ge=1900, le=2100)],
         tasks: TasksRepository = Depends(get_tasks_repo),
+        importer: NagerImporter = Depends(get_nager_importer),
+        cache_service: RedisCache = Depends(get_cache_service),
         user=Depends(get_current_user),
 ):
     try:
-        importer = NagerImporter()
         result = await execute_import(
             importer=importer,
             user_id=user["id"],
             tasks_repo=tasks,
-            fetch_kwargs={"country": country, "year": year, "request_id": request.state.request_id},
+            fetch_kwargs={"country": country, "year": year},
             normalize_kwargs={"country": country}
         )
 
-        await invalidate_user_cache(user["id"], resource="tasks")
+        await invalidate_user_cache(cache_service, user["id"], resource="tasks")
 
         logger.info(
             "Nager holidays imported, cache invalidated",
@@ -79,10 +82,11 @@ async def import_weather(
         request: Request,
         request_body: WeatherImportRequest,
         tasks: TasksRepository = Depends(get_tasks_repo),
+        importer: WeatherImporter = Depends(get_weather_importer),
+        cache_service: RedisCache = Depends(get_cache_service),
         user=Depends(get_current_user),
 ):
     try:
-        importer = WeatherImporter()
         result = await execute_import(
             importer=importer,
             user_id=user["id"],
@@ -90,8 +94,7 @@ async def import_weather(
             fetch_kwargs={
                 "lat": request_body.lat,
                 "lon": request_body.lon,
-                "days": request_body.days,
-                "request_id": request.state.request_id
+                "days": request_body.days
             },
             normalize_kwargs={
                 "lat": request_body.lat,
@@ -101,7 +104,7 @@ async def import_weather(
             }
         )
 
-        await invalidate_user_cache(user["id"], resource="tasks")
+        await invalidate_user_cache(cache_service, user["id"], resource="tasks")
 
         logger.info(
             "Weather imported, cache invalidated",
@@ -142,10 +145,11 @@ async def import_news(
         request: Request,
         request_body: NewsImportRequest,
         tasks: TasksRepository = Depends(get_tasks_repo),
+        importer: NewsImporter = Depends(get_news_importer),
+        cache_service: RedisCache = Depends(get_cache_service),
         user=Depends(get_current_user),
 ):
     try:
-        importer = NewsImporter()
         result = await execute_import(
             importer=importer,
             user_id=user["id"],
@@ -153,13 +157,12 @@ async def import_news(
             fetch_kwargs={
                 "q": request_body.q,
                 "from_date": request_body.from_,
-                "limit": request_body.limit,
-                "request_id": request.state.request_id
+                "limit": request_body.limit
             },
             normalize_kwargs={}
         )
 
-        await invalidate_user_cache(user["id"], resource="tasks")
+        await invalidate_user_cache(cache_service, user["id"], resource="tasks")
 
         logger.info(
             "News imported, cache invalidated",
