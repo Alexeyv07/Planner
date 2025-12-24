@@ -44,11 +44,9 @@ class NewsImporter(ExternalImporter):
             title = article.get("title", "Untitled")
             published_at = article.get("published_at", "")
 
-            # Генерация source_id
             if article_id:
                 source_id = f"spaceflight_{article_id}"
             else:
-                # Хеш URL, если id нет
                 url_hash = hashlib.sha256(url.encode()).hexdigest()[:16]
                 source_id = f"spaceflight_{url_hash}"
 
