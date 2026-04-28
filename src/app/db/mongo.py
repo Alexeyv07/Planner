@@ -4,6 +4,7 @@ from typing import Optional
 
 from fastapi import FastAPI
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+import warnings
 
 from src.app.core.config import settings
 from src.app.db.repositories import (
@@ -16,6 +17,11 @@ from src.app.db.repositories import (
 MONGO_CLIENT_KEY = "mongo_client"
 MONGO_DB_KEY = "mongo_db"
 
+warnings.warn(
+    "mongo.py is deprecated. Use dependencies from core/deps.py instead.",
+    DeprecationWarning,
+    stacklevel=2
+)
 
 async def init_mongo(app: FastAPI) -> None:
     """Создаёт Mongo client и индексы (если их ещё нет)."""

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Optional, Protocol
 
 from bson import ObjectId
@@ -24,6 +24,8 @@ class UsersRepository(Protocol):
 
     async def get_by_id(self, user_id: str) -> Optional[UserDict]: ...
 
+    async def list_all(self) -> list[UserDict]: ...
+
 
 class TasksRepository(Protocol):
     async def create(self, user_id: str, data: TaskDict) -> TaskDict: ...
@@ -42,6 +44,12 @@ class TasksRepository(Protocol):
     async def insert_many_nager(self, user_id: str, items: list[TaskDict]) -> tuple[int, list[TaskDict]]: ...
 
     async def insert_many_generic(self, user_id: str, items: list[TaskDict]) -> tuple[int, list[TaskDict]]: ...
+
+    async def delete_many(self, **filters) -> int: ...
+
+    async def find_upcoming(self, date_from: datetime, date_to: datetime) -> list[TaskDict]: ...
+
+    async def list_all(self) -> list[TaskDict]: ...
 
 
 # ===== Motor implementations =====
@@ -72,6 +80,12 @@ class MotorUsersRepository(UsersRepository):
     async def get_by_id(self, user_id: str) -> Optional[UserDict]:
         doc = await self.coll.find_one({"_id": ObjectId(user_id)})
         return self._to_public(doc) if doc else None
+
+    async def list_all(self) -> list[UserDict]:
+        """Возвращает всех пользователей (для системных задач)."""
+        cursor = self.coll.find()
+        docs = [self._to_public(d) async for d in cursor]
+        return docs
 
 
 class MotorTasksRepository(TasksRepository):
@@ -181,6 +195,37 @@ class MotorTasksRepository(TasksRepository):
                     inserted.append(self._to_public(doc))
         return len(inserted), inserted
 
+    async def delete_many(self, **filters) -> int:
+        """Удаляет несколько задач по фильтрам."""
+        query = {}
+
+        if "status" in filters:
+            query["status"] = filters["status"]
+        if "date_lt" in filters:
+            query["date"] = {"$lt": filters["date_lt"]}
+
+        result = await self.coll.delete_many(query)
+        return result.deleted_count
+
+    async def find_upcoming(self, date_from: datetime, date_to: datetime) -> list[TaskDict]:
+        """Находит задачи с датой в указанном диапазоне."""
+        query = {
+            "date": {
+                "$gte": date_from.strftime("%Y-%m-%d"),
+                "$lte": date_to.strftime("%Y-%m-%d")
+            }
+        }
+
+        cursor = self.coll.find(query).sort("date", 1)
+        docs = [self._to_public(d) async for d in cursor]
+        return docs
+
+    async def list_all(self) -> list[TaskDict]:
+        """Возвращает все задачи (для системных задач)."""
+        cursor = self.coll.find()
+        docs = [self._to_public(d) async for d in cursor]
+        return docs
+
 
 # ===== In-memory repositories для тестов =====
 class InMemoryUsersRepository(UsersRepository):
@@ -203,6 +248,9 @@ class InMemoryUsersRepository(UsersRepository):
 
     async def get_by_id(self, user_id: str) -> Optional[UserDict]:
         return self._by_id.get(user_id)
+
+    async def list_all(self) -> list[UserDict]:
+        return list(self._by_id.values())
 
 
 class InMemoryTasksRepository(TasksRepository):
@@ -293,3 +341,38 @@ class InMemoryTasksRepository(TasksRepository):
             inserted.append(created)
             existing_source_ids.add(sid)
         return len(inserted), inserted
+
+    async def delete_many(self, **filters) -> int:
+        deleted = 0
+        items_to_delete = []
+
+        for task_id, task in self._items.items():
+            delete = True
+
+            if "status" in filters and task["status"] != filters["status"]:
+                delete = False
+            if "date_lt" in filters and task["date"] >= filters["date_lt"]:
+                delete = False
+
+            if delete:
+                items_to_delete.append(task_id)
+
+        for task_id in items_to_delete:
+            del self._items[task_id]
+            deleted += 1
+
+        return deleted
+
+    async def find_upcoming(self, date_from: datetime, date_to: datetime) -> list[TaskDict]:
+        upcoming = []
+        date_from_str = date_from.strftime("%Y-%m-%d")
+        date_to_str = date_to.strftime("%Y-%m-%d")
+
+        for task in self._items.values():
+            if date_from_str <= task["date"] <= date_to_str:
+                upcoming.append(task)
+
+        return sorted(upcoming, key=lambda x: x["date"])
+
+    async def list_all(self) -> list[TaskDict]:
+        return list(self._items.values())

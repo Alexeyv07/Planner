@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import re
+import logging
 from typing import Any, List, Dict
 
 import httpx
 
-from src.app.core.http import create_http_client
 from src.app.external.base import ExternalImporter
 
 NAGER_BASE_URL = "https://date.nager.at/api/v3/PublicHolidays"
@@ -26,6 +26,9 @@ def slugify(text: str, *, max_len: int = 40) -> str:
 class NagerImporter(ExternalImporter):
     """Импортер праздников из Nager.Date API."""
 
+    def __init__(self, http_client: httpx.AsyncClient):
+        self.client = http_client
+
     async def fetch_raw(self, **kwargs: Any) -> list[dict]:
         """
         Получает список праздников для страны и года.
@@ -40,6 +43,7 @@ class NagerImporter(ExternalImporter):
         url = f"{NAGER_BASE_URL}/{year}/{country}"
 
         try:
+<<<<<<< .merge_file_vVNZHb
             async with create_http_client() as client:
                 response = await client.get(url)
                 response.raise_for_status()
@@ -51,6 +55,32 @@ class NagerImporter(ExternalImporter):
         except httpx.TimeoutException:
             raise
 
+=======
+            response = await self.client.get(url)
+
+            if response.status_code == 200:
+                data = response.json()
+                return data
+            elif response.status_code == 404:
+                return []
+            else:
+                logger = logging.getLogger(__name__)
+                logger.warning(f"Nager API returned status {response.status_code} for {url}")
+                return []
+
+        except httpx.TimeoutException:
+            logger = logging.getLogger(__name__)
+            logger.error(f"Nager API timeout for {url}")
+            raise
+        except httpx.HTTPStatusError as e:
+            logger = logging.getLogger(__name__)
+            logger.error(f"Nager API HTTP error: {e}")
+            raise
+        except Exception as e:
+            logger = logging.getLogger(__name__)
+            logger.error(f"Nager API unexpected error: {e}")
+            raise
+>>>>>>> .merge_file_moiep4
 
     def normalize(self, raw: list[dict], **kwargs: Any) -> list[dict[str, Any]]:
         """
@@ -78,5 +108,7 @@ class NagerImporter(ExternalImporter):
 
 
 async def fetch_nager_public_holidays(year: int, country: str) -> List[Dict]:
-    importer = NagerImporter()
-    return await importer.fetch_raw(country=country, year=year)
+    import httpx
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        importer = NagerImporter(client)
+        return await importer.fetch_raw(country=country, year=year)

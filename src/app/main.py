@@ -1,23 +1,45 @@
 from __future__ import annotations
 
 import os
+import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.templating import Jinja2Templates
-from starlette.responses import HTMLResponse
+from starlette.responses import HTMLResponse, JSONResponse
 
 from src.app.api.auth import router as auth_router
 from src.app.api.importers import router as import_router
 from src.app.api.tasks import router as tasks_router
 from src.app.core.config import settings
-from src.app.db.mongo import close_mongo, init_mongo
+from src.app.core.logging import init_logging, stop_logging
+from src.app.core.deps import init_dependencies, close_dependencies
+from src.app.middleware.request_id import RequestTracingMiddleware
+from src.app.services.scheduler import scheduler
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    init_logging()
+    await init_dependencies()
+    scheduler.start()
+
+    yield
+
+    # Shutdown
+    scheduler.shutdown()
+    await close_dependencies()
+    stop_logging()
+
 
 app = FastAPI(
     title="Student Planner API",
-    version="0.2.0",
+    version="0.3.0",
     openapi_url="/openapi.json",
     docs_url="/docs",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -27,6 +49,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(RequestTracingMiddleware)
 
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(tasks_router, prefix="/tasks", tags=["tasks"])
@@ -50,15 +73,19 @@ async def ui_tasks():
     return HTMLResponse(html)
 
 
-@app.on_event("startup")
-async def on_startup() -> None:
-    if os.getenv("DISABLE_MONGO_STARTUP") == "1":
-        return
-    await init_mongo(app)
-
-
-@app.on_event("shutdown")
-async def on_shutdown() -> None:
-    if os.getenv("DISABLE_MONGO_STARTUP") == "1":
-        return
-    await close_mongo(app)
+@app.exception_handler(Exception)
+async def global_exception_handler(request, exc):
+    logger = logging.getLogger("api")
+    logger.error(
+        "Unhandled exception",
+        extra={
+            "method": request.method,
+            "path": request.url.path,
+            "error": type(exc).__name__,
+        },
+        exc_info=True
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"}
+    )

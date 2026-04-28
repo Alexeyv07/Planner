@@ -5,7 +5,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from src.app.core.config import settings
 from src.app.core.security import create_access_token, hash_password, verify_password
-from src.app.db.mongo import get_users_repo
+from src.app.core.deps import get_users_repo
 from src.app.db.repositories import UsersRepository
 from src.app.models.users import TokenResponse, UserCreate, UserOut
 

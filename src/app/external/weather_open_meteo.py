@@ -4,7 +4,6 @@ from typing import Any
 
 import httpx
 
-from src.app.core.http import create_http_client
 from src.app.external.base import ExternalImporter
 
 OPENMETEO_URL = "https://api.open-meteo.com/v1/forecast"
@@ -13,6 +12,10 @@ RAIN_CODES = {51, 52, 53, 54, 55, 56, 57, 61, 62, 63, 64, 65, 66, 67, 80, 81, 82
 
 class WeatherImporter(ExternalImporter):
     """Импортер погодных задач из Open-Meteo API."""
+
+    def __init__(self, http_client: httpx.AsyncClient):
+        self.client = http_client
+
 
     async def fetch_raw(self, **kwargs: Any) -> dict:
         """
@@ -29,10 +32,10 @@ class WeatherImporter(ExternalImporter):
             "timezone": "auto"
         }
 
-        async with create_http_client() as client:
-            response = await client.get(OPENMETEO_URL, params=params)
-            response.raise_for_status()
-            return response.json()
+        response = await self.client.get(OPENMETEO_URL, params=params)
+        response.raise_for_status()
+        return response.json()
+
 
     def normalize(self, raw: dict, **kwargs: Any) -> list[dict[str, Any]]:
         """

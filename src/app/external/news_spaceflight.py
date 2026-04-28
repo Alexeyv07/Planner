@@ -4,8 +4,8 @@ from datetime import date
 from typing import Any, Optional
 import hashlib
 
+import httpx
 
-from src.app.core.http import create_http_client
 from src.app.external.base import ExternalImporter
 
 SPACEFLIGHT_URL = "https://api.spaceflightnewsapi.net/v4/articles"
@@ -13,6 +13,9 @@ SPACEFLIGHT_URL = "https://api.spaceflightnewsapi.net/v4/articles"
 
 class NewsImporter(ExternalImporter):
     """Импортер новостей из Spaceflight News API."""
+
+    def __init__(self, http_client: httpx.AsyncClient):
+        self.client = http_client
 
     async def fetch_raw(self, **kwargs: Any) -> dict:
         """
@@ -28,10 +31,9 @@ class NewsImporter(ExternalImporter):
         if from_date:
             params["published_at_gte"] = from_date.isoformat()
 
-        async with create_http_client() as client:
-            response = await client.get(SPACEFLIGHT_URL, params=params)
-            response.raise_for_status()
-            return response.json()
+        response = await self.client.get(SPACEFLIGHT_URL, params=params)
+        response.raise_for_status()
+        return response.json()
 
     def normalize(self, raw: dict, **kwargs: Any) -> list[dict[str, Any]]:
         """
@@ -52,7 +54,7 @@ class NewsImporter(ExternalImporter):
 
             tasks.append({
                 "title": title,
-                "date": published_at[:10],  # YYYY-MM-DD
+                "date": published_at[:10],
                 "type": "news",
                 "status": "todo",
                 "source": "spaceflight",
